@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "motor_canopen"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "motor_core",
 ]
@@ -321,7 +321,7 @@ dependencies = [
 
 [[package]]
 name = "motor_vendor_huayi"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "motor_canopen",
  "motor_core",

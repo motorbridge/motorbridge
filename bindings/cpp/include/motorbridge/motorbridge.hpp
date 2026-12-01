@@ -424,9 +424,11 @@ class Motor {
   }
 
   /// Compressed MIT fast path (manual §5.2): one 8-byte classic frame to
-  /// 0x500 + node per command. All arguments in unified SI units; the
-  /// Kp/Kd unit chain (Nm/rad -> Nm/Rev -> 12-bit linear map) runs in the
-  /// backend. The slow 2003h SDO path is the generic send_mit.
+  /// 0x500 + node per command. pos/vel/tau in rad / rad/s / Nm; **kp/kd in
+  /// drive wire units (Nm/Rev, N·m·s/Rev) — passed through with no
+  /// conversion** (factory 2004h window kp 0..100, kd 0..20; out-of-range
+  /// values are silently clamped). The slow 2003h SDO path is the generic
+  /// send_mit (same huayi kp/kd wire-unit semantics).
   void huayi_send_mit_compressed(float pos, float vel, float kp, float kd, float tau) {
     require_open();
     check_rc(motor_handle_huayi_send_mit_compressed(ptr_, pos, vel, kp, kd, tau),

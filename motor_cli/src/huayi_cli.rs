@@ -406,7 +406,7 @@ pub fn run_huayi(
             "mit" => {
                 if i == 0 {
                     println!(
-                        "[info] huayi mit slow path: 2003h five SDO writes, kp/kd via 2003h_7 scale factor"
+                        "[info] huayi mit slow path: 2003h five SDO writes, kp/kd in drive wire units (Nm/Rev, N·m·s/Rev) via 2003h_7 scale factor"
                     );
                 }
                 motor.send_mit(
@@ -421,7 +421,7 @@ pub fn run_huayi(
             "mit-compressed" => {
                 if i == 0 {
                     println!(
-                        "[info] huayi mit compressed fast path: one 8-byte frame to 0x500+node (RPDO4)"
+                        "[info] huayi mit compressed fast path: one 8-byte frame to 0x500+node (RPDO4); kp/kd in drive wire units (Nm/Rev, N·m·s/Rev), no conversion"
                     );
                 }
                 motor.send_mit_compressed(

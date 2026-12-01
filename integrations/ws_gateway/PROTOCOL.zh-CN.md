@@ -667,7 +667,7 @@ Damiao 周期推送：
 | RobStride | 是 | 自动切 MIT mode 并 enable |
 | Hexfellow | 是 | 转成 rev / rev/s |
 | HighTorque | 是 | v2.0.0 位打包 MIT 帧（`0x18000 \| id`，固件 v4.6.0+），`kp/kd` 打包进帧；超量程饱和 |
-| Huayi | 是 | RPDO4 压缩快速通道（一帧 8 字节到 `0x500+node`；首次调用自动重映射并 SDO 种子命令字，失败自动回退 `2003h` 慢速 SDO 路径） |
+| Huayi | 是 | RPDO4 压缩快速通道（一帧 8 字节到 `0x500+node`；首次调用自动重映射并 SDO 种子命令字，失败自动回退 `2003h` 慢速 SDO 路径）。pos/vel/tau 为 rad/rad/s/Nm；**kp/kd 为驱动器原始单位 Nm/Rev、N·m·s/Rev 直接透传不换算**（出厂 2004h 窗口 kp 0..100、kd 0..20，越界静默钳位） |
 | MyActuator | 否 | 返回 unsupported |
 
 参数：

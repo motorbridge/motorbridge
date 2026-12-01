@@ -102,10 +102,11 @@ pub extern "C" fn motor_handle_send_mit(
                     feedforward_torque,
                 )
                 .map_err(|e| e.to_string()),
-            // Slow 2003h SDO path (one MIT command = 5 SDO writes; gains go
-            // through the unit chain Nm/rad → Nm/Rev → dimensionless). For
-            // the real-time 8-byte RPDO4 channel use
-            // motor_handle_huayi_send_mit_compressed.
+            // Slow 2003h SDO path (one MIT command = 5 SDO writes; kp/kd are
+            // drive wire units — Nm/Rev, N·m·s/Rev — passed through to the
+            // scale-factor conversion without SI translation; pos/vel/tau
+            // stay rad / rad/s / Nm). For the real-time 8-byte RPDO4 channel
+            // use motor_handle_huayi_send_mit_compressed.
             MotorHandleInner::Huayi(m) => m
                 .send_mit(
                     target_position,

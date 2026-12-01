@@ -206,8 +206,10 @@ int32_t motor_handle_huayi_sdo_write_f32(MotorHandle* motor, uint16_t index, uin
 // conversion and peak caching in the vendor layer).
 int32_t motor_handle_huayi_send_torque(MotorHandle* motor, float torque_nm);
 // Compressed MIT fast path (manual 5.2): one 8-byte classic frame to 0x500+node
-// per command (first call remaps RPDO4 and reads the range objects). All
-// arguments in unified SI units. The slow 2003h SDO path is motor_handle_send_mit.
+// per command (first call remaps RPDO4 and reads the range objects). pos/vel/tau
+// in rad / rad/s / Nm; kp/kd in drive wire units (Nm/Rev, N·m·s/Rev) — packed
+// directly against the 2004h ranges, no conversion. The slow 2003h SDO path is
+// motor_handle_send_mit (same kp/kd wire-unit semantics for huayi).
 int32_t motor_handle_huayi_send_mit_compressed(MotorHandle* motor, float pos, float vel, float kp, float kd, float tau);
 // Position preset (3001h "pres"): requires Switch On Disabled (disable first);
 // |position_rev| <= 0.5 output-shaft revolutions.

@@ -82,35 +82,26 @@ pub fn raw_temp_to_celsius(raw: i16) -> f32 {
 }
 
 // ---------------------------------------------------------------------------
-// MIT gains: unified Nm/rad → Huayi Nm/Rev and the dimensionless slow path
+// MIT gains: passed through in drive wire units (Nm/Rev, N·m·s/Rev) — the
+// CAN-frame / object-dictionary native units. No SI (Nm/rad) conversion.
 // ---------------------------------------------------------------------------
 
-/// Unified `Nm/rad` → Huayi `Nm/Rev` (both MIT paths quantify gains per
-/// output revolution).
-pub fn gain_nm_rad_to_nm_rev(k_nm_per_rad: f32) -> f32 {
-    k_nm_per_rad * TWO_PI
-}
-
-/// Huayi `Nm/Rev` → unified `Nm/rad`.
-pub fn gain_nm_rev_to_nm_rad(k_nm_per_rev: f32) -> f32 {
-    k_nm_per_rev / TWO_PI
-}
-
 /// Slow-path (2003h) Kp/Kd: the u16 entries are dimensionless counts where
-/// `count × scale = Nm/Rev`, so `count = k_SI · 2π / scale`, clamped to u16.
-pub fn gain_to_dimensionless(k_nm_per_rad: f32, scale: f32) -> Result<u16> {
-    if !(k_nm_per_rad.is_finite() && scale.is_finite() && scale > 0.0) {
+/// `count × scale = Nm/Rev`, so `count = k_nm_per_rev / scale`, clamped to
+/// u16.
+pub fn gain_to_dimensionless(k_nm_per_rev: f32, scale: f32) -> Result<u16> {
+    if !(k_nm_per_rev.is_finite() && scale.is_finite() && scale > 0.0) {
         return Err(MotorError::InvalidArgument(format!(
-            "invalid gain {k_nm_per_rad} or MIT scale factor {scale}"
+            "invalid gain {k_nm_per_rev} or MIT scale factor {scale}"
         )));
     }
-    let raw = (gain_nm_rad_to_nm_rev(k_nm_per_rad) / scale).round();
+    let raw = (k_nm_per_rev / scale).round();
     Ok(raw.clamp(0.0, f32::from(u16::MAX)) as u16)
 }
 
-/// Inverse of [`gain_to_dimensionless`]: `count × scale / 2π` in Nm/rad.
+/// Inverse of [`gain_to_dimensionless`]: `count × scale` in Nm/Rev.
 pub fn dimensionless_to_gain(raw: u16, scale: f32) -> f32 {
-    gain_nm_rev_to_nm_rad(f32::from(raw) * scale)
+    f32::from(raw) * scale
 }
 
 // ---------------------------------------------------------------------------
@@ -262,12 +253,12 @@ mod tests {
 
     #[test]
     fn mit_kp_kd_scale() {
-        // k_SI × 2π / scale, clamped to u16
+        // k_nm_per_rev / scale, clamped to u16 (wire units, no conversion)
         let scale = 0.01;
-        let k = 1.0 / TWO_PI; // 1 Nm/Rev expressed in Nm/rad
+        let k = 1.0; // 1 Nm/Rev
         assert_eq!(gain_to_dimensionless(k, scale).expect("dim"), 100);
         // inverse round trip
-        approx(dimensionless_to_gain(100, scale), 1.0 / TWO_PI);
+        approx(dimensionless_to_gain(100, scale), 1.0);
         // clamp at u16 max
         let big = gain_to_dimensionless(1e9, 0.01).expect("clamp");
         assert_eq!(big, u16::MAX);

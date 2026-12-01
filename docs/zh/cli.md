@@ -241,7 +241,8 @@ cargo run -p motor_cli --release -- \
 ```
 
 ```bash
-# MIT 运行（统一 rad/rad/s/Nm 接口；kp/kd/tau 物理量由 vendor 换算）
+# MIT 运行（pos/vel/tau 为 rad/rad/s/Nm；**kp/kd 为驱动器原始单位 Nm/Rev
+# 直接透传不换算**，出厂 2004h 窗口 0..100 / 0..20，越界静默钳位）
 cargo run -p motor_cli --release -- \
   --vendor huayi --channel can0 --motor-id 1 \
   --mode mit --pos 1.5 --vel 0 --kp 20 --kd 0.5 --tau 0 --loop 100 --dt-ms 20

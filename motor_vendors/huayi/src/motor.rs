@@ -391,7 +391,8 @@ impl HuayiMotor {
 
     /// MIT slow path over SDO (§3.5): `2003h_1/2/3` take Rev / Rev/s / Nm
     /// Float32; Kp/Kd are dimensionless u16 converted with the 2003h_7
-    /// scale factor (`k_SI · 2π / scale`).
+    /// scale factor (`k_nm_per_rev / scale`). Gains are **drive wire
+    /// units** (Nm/Rev, N·m·s/Rev) — passed through, no SI conversion.
     ///
     /// If a previous compressed command switched the parameter source to
     /// 2004h (2004h_1 = 1), the drive ignores these 2003h writes — restore
@@ -400,8 +401,8 @@ impl HuayiMotor {
         &self,
         pos_rad: f32,
         vel_rad_s: f32,
-        kp_nm_per_rad: f32,
-        kd_nm_per_rad: f32,
+        kp_nm_per_rev: f32,
+        kd_nm_s_per_rev: f32,
         tau_nm: f32,
         timeout: Duration,
     ) -> Result<()> {
@@ -423,13 +424,13 @@ impl HuayiMotor {
         self.node.sdo_write_u16(
             od::MIT_PARAMS,
             0x04,
-            units::gain_to_dimensionless(kp_nm_per_rad, scale)?,
+            units::gain_to_dimensionless(kp_nm_per_rev, scale)?,
             timeout,
         )?;
         self.node.sdo_write_u16(
             od::MIT_PARAMS,
             0x05,
-            units::gain_to_dimensionless(kd_nm_per_rad, scale)?,
+            units::gain_to_dimensionless(kd_nm_s_per_rev, scale)?,
             timeout,
         )?;
         Ok(())
@@ -439,8 +440,9 @@ impl HuayiMotor {
     /// `[2004h_02, 2004h_03]`, one 8-byte classic frame to
     /// `0x500 + node_id` per command. The 64-bit control word packs
     /// Pdes(16b) / Vdes(12b) / Kp(12b) / Kd(12b) / Tff(12b) against the
-    /// runtime-read 2004h ranges. Kp/Kd unit chain: unified Nm/rad
-    /// →(×2π)→ Nm/Rev →(linear map)→ 12-bit field.
+    /// runtime-read 2004h ranges. Kp/Kd are **drive wire units** (Nm/Rev,
+    /// N·m·s/Rev) — packed directly against the 2004h range, no SI
+    /// conversion (pos/vel stay rad / rad/s, tau stays Nm).
     ///
     /// First call seeds the control word via SDO and switches the 2004h_1
     /// parameter source BEFORE the MIT-mode enable handshake: the word
@@ -454,8 +456,8 @@ impl HuayiMotor {
         &self,
         pos_rad: f32,
         vel_rad_s: f32,
-        kp_nm_per_rad: f32,
-        kd_nm_per_rad: f32,
+        kp_nm_per_rev: f32,
+        kd_nm_s_per_rev: f32,
         tau_nm: f32,
         timeout: Duration,
     ) -> Result<()> {
@@ -463,8 +465,8 @@ impl HuayiMotor {
         let word = units::pack_mit_word(
             units::rad_to_rev(pos_rad),
             units::rad_s_to_rev_s(vel_rad_s),
-            units::gain_nm_rad_to_nm_rev(kp_nm_per_rad),
-            units::gain_nm_rad_to_nm_rev(kd_nm_per_rad),
+            kp_nm_per_rev,
+            kd_nm_s_per_rev,
             tau_nm,
             &ranges,
         )?;
@@ -1403,9 +1405,10 @@ mod tests {
         }
         queue_mode_enabled(&m, 1, 5);
         // max out every field: pos 0.5 Rev = π rad; vel -10 Rev/s;
-        // kp 100 Nm/Rev = 100/2π Nm/rad; kd 20 Nm·s/Rev = 20/2π; Tff -10 Nm
+        // kp 100 Nm/Rev; kd 20 Nm·s/Rev (wire units, no conversion);
+        // Tff -10 Nm
         let t2 = std::f32::consts::TAU;
-        m.send_mit_compressed(0.5 * t2, -10.0 * t2, 100.0 / t2, 20.0 / t2, -10.0, TIMEOUT)
+        m.send_mit_compressed(0.5 * t2, -10.0 * t2, 100.0, 20.0, -10.0, TIMEOUT)
             .expect("compressed");
 
         let sent = sent_frames(&bus);

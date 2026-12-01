@@ -116,8 +116,9 @@ fn handle_mit(v: &Value, ctx: &mut SessionCtx) -> Result<Value, String> {
             // Compressed MIT fast path (§5.2): one 8-byte frame per command
             // to 0x500+node (RPDO4 remapped to 2004h_2/_3; the remap and the
             // 2004h field-range reads happen once, cached in the motor
-            // handle). The 2003h five-write SDO path stays as the automatic
-            // fallback for out-of-range gains or remap failures.
+            // handle). kp/kd are drive wire units (Nm/Rev, N·m·s/Rev) —
+            // passed through, no SI conversion. The 2003h five-write SDO
+            // path stays as the automatic fallback for remap/mode failures.
             if let ActiveCommand::Mit {
                 pos,
                 vel,

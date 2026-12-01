@@ -29,8 +29,8 @@ damiao/robstride/hightorque/huayi 复跑——这就是跨厂商语义对齐的�
 - ``send_pos_vel``(PP 模式: 6081h+607Ah+CW bit4 握手,小幅正弦)
 - ``send_vel``(PV 模式: 60FFh Float32 Rev/s)
 - ``huayi_send_torque``(力矩模式: 6071h ‰ 峰值)
-- ``huayi_send_mit_compressed``(§5.2 实时通道: RPDO4 一帧 8 字节, 单位链
-  Nm/rad→Nm/Rev→12 位线性映射; 主测路径, 与 gateway mit op 默认一致)
+- ``huayi_send_mit_compressed``(§5.2 实时通道: RPDO4 一帧 8 字节, kp/kd 为
+  驱动器原始单位 Nm/Rev 直接透传不换算; 主测路径, 与 gateway mit op 默认一致)
 - ``send_mit``(慢速 2003h SDO 路径, Kp/Kd 经尺度因子; 对照/诊断保留)
 - ``huayi_configure_periodic_report``(TPDO 流: 10ms 开/0 停)
 - ``huayi_get_error_history``(1003h 遍历)
@@ -68,6 +68,14 @@ from motorbridge import Controller, Mode
 from motorbridge.errors import CallError
 
 HOLD_SECS = 3.0
+
+# ---- 运动参数(按需修改) ----
+VEL_AMP = 0.4      # [6.VEL] 速度模式正弦幅值 (rad/s)
+TORQUE_AMP = 2.0   # [7.TORQUE] 力矩模式正弦幅值 (Nm; 静摩擦阈值 ~0.5-1Nm, 0.3 推不动)
+MIT_KP = 20.0      # [8/9.MIT] MIT 刚度 Kp — 驱动器原始单位 Nm/Rev, 直接透传
+                   #   (出厂 2004h 窗口 0..100 Nm/Rev, 20 在窗口内不钳位)
+MIT_KD = 5.0       # [8/9.MIT] MIT 阻尼 Kd — 原始单位 N·m·s/Rev (出厂窗口 0..20)
+
 # TPDO 流周期: 运动段依赖 [1.probe] 的 request_feedback 自动激活(10ms);
 # 步骤 10 演示显式开/停。
 
@@ -226,43 +234,44 @@ def _run_all(motor, write_config: bool) -> None:
 
         # 6. PV 速度模式(send_vel: 60FFh Float32 Rev/s): 小幅正弦速度。
         _switch_mode(motor, Mode.VEL)
-        print("[6.VEL] 小幅正弦速度(±0.4 rad/s)")
+        print(f"[6.VEL] 小幅正弦速度(±{VEL_AMP} rad/s)")
         _run_hold(motor, "6.VEL", HOLD_SECS,
-                  lambda t: motor.send_vel(0.4 * math.sin(freq * t)))
+                  lambda t: motor.send_vel(VEL_AMP * math.sin(freq * t)))
         _stop_and_disable(motor)
 
         # 7. 力矩模式(huayi_send_torque: 6071h ‰ 6076h 峰值): 正弦力矩。
         #    幅值对齐这颗驱动器的量级: 峰值 84Nm、静摩擦 ~0.5-1Nm——
         #    0.3Nm 推不动(只是"挠痒"), 2.0Nm 能看到明显运动。
         _switch_mode(motor, Mode.MIT)  # 任意模式先使能; 力矩命令自带切模式
-        print("[7.TORQUE] 正弦力矩 0→±2.0 Nm(静摩擦阈值 ~0.5-1Nm)")
+        print(f"[7.TORQUE] 正弦力矩 0→±{TORQUE_AMP} Nm(静摩擦阈值 ~0.5-1Nm)")
         _run_hold(motor, "7.TORQUE", HOLD_SECS,
-                  lambda t: motor.huayi_send_torque(2.0 * math.sin(freq * t)))
+                  lambda t: motor.huayi_send_torque(TORQUE_AMP * math.sin(freq * t)))
         _stop_and_disable(motor)
 
         # 8. MIT 压缩实时通道(huayi_send_mit_compressed: RPDO4 一帧 8 字节到
         #    0x500+node; 首次调用自动重映射+读 2004h 范围+SDO 种子首条命令
-        #    (避免使能沿的 0x0 字瞬态), 之后每命令一帧)。Kp/Kd 单位链:
-        #    Nm/rad→Nm/Rev→12 位线性映射。与 gateway mit op 的默认路径一致。
-        #    增益对齐驱动器量级: kp=20/kd=5、幅值 0.25 rad(硬件验证可动;
-        #    kp=5 时弹簧力低于静摩擦, 电机不动)。
+        #    (避免使能沿的 0x0 字瞬态), 之后每命令一帧)。Kp/Kd 为驱动器
+        #    原始单位(Nm/Rev)直接透传。与 gateway mit op 的默认路径一致。
+        #    增益对齐驱动器量级: kp=20/kd=5 Nm/Rev(出厂窗口 0..100/0..20,
+        #    均在窗口内)、幅值 0.25 rad(硬件验证可动)。
         _switch_mode(motor, Mode.MIT)
-        print("[8.MIT-compressed] RPDO4 实时通道(每命令一帧, kp=20 kd=5)")
+        print(f"[8.MIT-compressed] RPDO4 实时通道(每命令一帧, kp={MIT_KP} kd={MIT_KD})")
         _run_hold(motor, "8.MIT-compressed", HOLD_SECS,
                   lambda t: motor.huayi_send_mit_compressed(
                       start_pos + 0.25 * math.sin(1.0 * t),
-                      0.25 * math.cos(1.0 * t), 20.0, 5.0, 0.0))
+                      0.25 * math.cos(1.0 * t), MIT_KP, MIT_KD, 0.0))
         _stop_and_disable(motor)
 
-        # 9. MIT 慢速路径(统一 send_mit: 2003h 五次 SDO 写; Kp/Kd 经尺度
-        #    因子换算为无量纲 u16, Float32 全精度、无 12 位量程限制)。
+        # 9. MIT 慢速路径(统一 send_mit: 2003h 五次 SDO 写; Kp/Kd 同样为
+        #    原始单位 Nm/Rev, 经 2003h_7 尺度因子换算为无量纲 u16,
+        #    Float32 全精度、无 12 位量程限制)。
         #    作为压缩通道的对照/诊断路径保留(会先恢复 2004h_1=0 源)。
         _switch_mode(motor, Mode.MIT)
-        print("[9.MIT-slow] 2003h SDO 路径(kp=20 kd=5, 对照)")
+        print(f"[9.MIT-slow] 2003h SDO 路径(kp={MIT_KP} kd={MIT_KD}, 对照)")
         _run_hold(motor, "9.MIT-slow", HOLD_SECS,
                   lambda t: motor.send_mit(
                       start_pos + 0.25 * math.sin(1.0 * t),
-                      0.25 * math.cos(1.0 * t), 20.0, 5.0, 0.0))
+                      0.25 * math.cos(1.0 * t), MIT_KP, MIT_KD, 0.0))
         _stop_and_disable(motor)
 
     # ---- 无运动诊断段 ----

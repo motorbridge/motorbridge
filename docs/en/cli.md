@@ -241,7 +241,9 @@ cargo run -p motor_cli --release -- \
 ```
 
 ```bash
-# MIT run (unified rad/rad/s/Nm interface; kp/kd/tau converted vendor-side)
+# MIT run (pos/vel/tau in rad/rad/s/Nm; **kp/kd in drive wire units Nm/Rev
+# passed through with no conversion**, factory 2004h window 0..100 / 0..20,
+# out-of-range values are silently clamped)
 cargo run -p motor_cli --release -- \
   --vendor huayi --channel can0 --motor-id 1 \
   --mode mit --pos 1.5 --vel 0 --kp 20 --kd 0.5 --tau 0 --loop 100 --dt-ms 20

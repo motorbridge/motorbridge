@@ -224,6 +224,9 @@ class Motor:
         _ok(self._abi.lib.motor_handle_ensure_mode(self._require_open(), int(mode), timeout_ms), "ensure_mode")
 
     def send_mit(self, pos: float, vel: float, kp: float, kd: float, tau: float) -> None:
+        """MIT 模式指令。kp/kd 单位因厂商而异: Damiao/RobStride/HighTorque
+        为统一 SI 单位(Nm/rad); **Huayi 为驱动器原始单位(Nm/Rev,
+        N·m·s/Rev)直接透传, 不换算**(2003h 慢速路径, 5 次 SDO 写)。"""
         _ok(self._abi.lib.motor_handle_send_mit(self._require_open(), pos, vel, kp, kd, tau), "send_mit")
 
     def send_pos_vel(self, pos: float, vlim: float) -> None:
@@ -522,10 +525,12 @@ class Motor:
         """Huayi 压缩 MIT 实时通道(手册 §5.2): RPDO4 重映射为 2004h_02/_03,
         每条指令一帧 8 字节经典帧发往 0x500+节点号。64 位控制字按
         2004h 范围寄存器线性映射打包 Pdes(16b)/Vdes(12b)/Kp(12b)/Kd(12b)/
-        Tff(12b)。参数为统一 SI 单位(rad, rad/s, Nm/rad, Nm·s/rad, Nm),
-        Kp/Kd 单位链: Nm/rad →(×2π)→ Nm/Rev →(线性映射)→ 12 位字段。
+        Tff(12b)。pos/vel/tau 为 SI 单位(rad, rad/s, Nm); **kp/kd 为驱动器
+        原始单位(Nm/Rev, N·m·s/Rev)直接透传, 不做 SI 换算**——数值即
+        2004h_08..0B 窗口内的 wire 值, 越界被静默钳位到窗口边缘。
         首次调用自动完成 RPDO 重映射与范围寄存器读取(随后各仅一帧)。
-        慢速 2003h SDO 路径为通用的 send_mit。仅 Huayi。"""
+        慢速 2003h SDO 路径为通用的 send_mit(huayi 的 kp/kd 同样为 wire
+        单位)。仅 Huayi。"""
         _ok(
             self._abi.lib.motor_handle_huayi_send_mit_compressed(
                 self._require_open(),

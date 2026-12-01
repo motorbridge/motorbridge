@@ -48,6 +48,15 @@ Versioning.
 
 ### Changed
 
+- Huayi MIT gains are now passed through in **drive wire units** (Nm/Rev,
+  N·m·s/Rev) — the CAN-frame / object-dictionary native units — instead of
+  being converted from SI Nm/rad. Affects `send_mit` (2003h slow path: count =
+  k/2003h_7 scale), `send_mit_compressed` (packed directly against the 2004h
+  ranges), and every frontend on top (ABI, Python, motor_cli, ws_gateway).
+  **Breaking for huayi callers**: a kp value previously in Nm/rad must be
+  divided by 2π (20 Nm/rad was silently clamped to 15.9; wire 100 Nm/Rev ≈
+  15.9 Nm/rad). Damiao/RobStride/HighTorque MIT gains keep their unified
+  Nm/rad semantics — huayi now diverges by design (raw passthrough).
 - Docs: Huayi column in the unified mode-mapping tables (with the 5=MIT vs
   5=CSP warning), CANopen-camp onboarding section in extending.md, vendor
   lists and architecture diagrams in both README languages.
