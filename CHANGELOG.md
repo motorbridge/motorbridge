@@ -7,6 +7,13 @@ Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Damiao: model aliases `4340_metal`, `4340P_metal`, `6248P_metal` and
+  `4310_metal` for the MakerMods Metal arm, whose stock motors have their
+  PMAX/VMAX/TMAX registers set to 6.28 rad and the arm's velocity and torque
+  ranges.
+
 ## [0.6.1] - 2026-11-20
 
 ### Fixed
