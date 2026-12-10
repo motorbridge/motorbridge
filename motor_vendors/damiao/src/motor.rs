@@ -146,6 +146,35 @@ const DAMIAO_MODELS: &[MotorModelSpec] = &[
         vmax: 20.0,
         tmax: 120.0,
     },
+    // MakerMods Metal arm: stock motors whose PMAX/VMAX/TMAX registers are set to the arm's ranges.
+    MotorModelSpec {
+        vendor: "damiao",
+        model: "4340_metal",
+        pmax: 6.28,
+        vmax: 10.0,
+        tmax: 30.0,
+    },
+    MotorModelSpec {
+        vendor: "damiao",
+        model: "4340P_metal",
+        pmax: 6.28,
+        vmax: 10.0,
+        tmax: 30.0,
+    },
+    MotorModelSpec {
+        vendor: "damiao",
+        model: "6248P_metal",
+        pmax: 6.28,
+        vmax: 10.0,
+        tmax: 120.0,
+    },
+    MotorModelSpec {
+        vendor: "damiao",
+        model: "4310_metal",
+        pmax: 6.28,
+        vmax: 30.0,
+        tmax: 20.0,
+    },
 ];
 
 const DAMIAO_CATALOG: StaticModelCatalog = StaticModelCatalog {
@@ -899,6 +928,25 @@ mod tests {
         assert_eq!(tmax, 28.0);
         assert_eq!(display_model_name("4340_v20"), "4340X");
         assert_eq!(display_models(&["4340_v20"]), vec!["4340X"]);
+    }
+
+    #[test]
+    fn metal_arm_aliases_carry_the_arm_ranges_and_leave_stock_models_alone() {
+        assert_eq!(model_limits("4340_metal"), Some((6.28, 10.0, 30.0)));
+        assert_eq!(model_limits("4340P_metal"), Some((6.28, 10.0, 30.0)));
+        assert_eq!(model_limits("6248P_metal"), Some((6.28, 10.0, 120.0)));
+        assert_eq!(model_limits("4310_metal"), Some((6.28, 30.0, 20.0)));
+        assert_eq!(model_limits("4340"), Some((12.5, 10.0, 28.0)));
+        assert_eq!(model_limits("6248P"), Some((12.566, 20.0, 120.0)));
+
+        assert_eq!(
+            match_models_by_limits(6.28, 10.0, 120.0, 0.01),
+            vec!["6248P_metal"]
+        );
+        assert_eq!(
+            match_models_by_limits(12.5, 10.0, 28.0, 0.2),
+            vec!["4340", "4340P"]
+        );
     }
 
     #[test]

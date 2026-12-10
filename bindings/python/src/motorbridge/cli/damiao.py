@@ -22,6 +22,10 @@ DAMIAO_MODEL_LIMITS: dict[str, tuple[float, float, float]] = {
     "H6220": (12.5, 45.0, 10.0),
     "JH11": (12.5, 10.0, 12.0),
     "6248P": (12.566, 20.0, 120.0),
+    "4340_metal": (6.28, 10.0, 30.0),
+    "4340P_metal": (6.28, 10.0, 30.0),
+    "6248P_metal": (6.28, 10.0, 120.0),
+    "4310_metal": (6.28, 30.0, 20.0),
 }
 
 def _match_damiao_models_by_limits(pmax: float, vmax: float, tmax: float, tol: float) -> list[str]:
