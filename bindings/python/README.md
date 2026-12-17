@@ -144,6 +144,7 @@ Packaging note:
   - Hexfellow: `add_hexfellow_motor(...)`
   - MyActuator: `add_myactuator_motor(...)`
   - RobStride: `add_robstride_motor(...)`
+  - RobStride MIT (standard-frame `F_CMD=2`): `add_robstride_mit_motor(...)`
   - HighTorque: `add_hightorque_motor(...)`
 - Unified state-query pattern:
   - Recommended flow: `request_feedback() -> poll_feedback_once() -> get_state()`.
@@ -168,6 +169,7 @@ Note:
 - Torque/current is parameter-level only for RobStride (`robstride_write_param_*`), not a dedicated unified mode.
 - RobStride feedback/host default should use `0xFD`; scan tries `0xFD,0xFF,0xFE,0x00,0xAA` by default.
 - RobStride `feedback_id` / `host_id` is not the motor `device_id`; scan hits report the motor ID as `probe` / `device_id`.
+- RobStride MIT (`add_robstride_mit_motor`) drives the standard-frame MIT protocol: `send_mit()` only sends and its reply updates `get_state_snapshot()` (`status_code` 2 = run, `fault_code` bit 0 = fault flag and bit 1 = warning flag, `t_rotor` = winding temperature); `enable()`, `disable()` and `set_zero_position()` wait for the motor's feedback. `robstride_mit_request_fault()` / `robstride_mit_get_fault()` read the fault word without clearing it, and `robstride_mit_get_run_mode()` returns `None` on legacy firmware, which also leaves `status_code` at 0 and answers the fault query in a five-byte format (`RobstrideMitFault.legacy_format`). `send_mit()` refuses a command that would pack to a management command, and RS02 firmware up to 0.2.2.11 needs the `rs-02-p12.5` model (position over ±12.5 rad).
 
 HighTorque SDK extensions (beyond the unified modes, motor-handle methods):
 

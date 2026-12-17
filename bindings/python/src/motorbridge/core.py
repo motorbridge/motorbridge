@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import ctypes
-from ctypes import c_float, c_int8, c_uint8, c_uint16, c_uint32
+from ctypes import c_float, c_int8, c_uint8, c_uint16, c_uint32, c_uint64
 
 from .abi import CState, CStateMetadata, get_abi
 from .dm_device_runtime import ensure_dm_device_runtime
 from .errors import CallError
-from .models import Mode, MotorState, MotorStateSnapshot
+from .models import Mode, MotorState, MotorStateSnapshot, RobstrideMitFault
 
 
 def _err_text() -> str:
@@ -132,6 +132,33 @@ class Controller:
         )
         if not m:
             raise CallError(f"add_robstride_motor failed: {_err_text()}")
+        return Motor(m)
+
+    def add_robstride_mit_motor(self, motor_id: int, feedback_id: int, model: str) -> "Motor":
+        """Add a RobStride motor on the standard-frame MIT protocol (`F_CMD=2`, classic CAN).
+
+        `feedback_id` is the host ID the motor answers on, `0xFD` by default; every motor of a
+        bus may share it. `send_mit()` only sends; the motor's reply updates `get_state_snapshot()`,
+        whose `status_code` is the mode state (0 reset, 1 calibration, 2 run), whose `fault_code`
+        holds the fault flag in bit 0 and the warning flag in bit 1, and whose `t_rotor` is the
+        winding temperature (`t_mos` is not reported). `enable()`, `disable()` and
+        `set_zero_position()` wait for the motor's feedback and raise if none comes.
+
+        `send_mit()` raises, and sends nothing, for a command that would pack to a management
+        command: position, velocity and kp at the top of their ranges with kd above 4.98.
+
+        `model` sets the packing ranges. RS02 firmware up to 0.2.2.11 maps position over ±12.5 rad
+        instead of ±12.57: use `rs-02-p12.5` for it. The protocol has no firmware version query.
+        """
+        if not 1 <= int(motor_id) <= 127:
+            raise ValueError(f"RobStride MIT motor_id must be in 1..127, got {motor_id}")
+        if not 1 <= int(feedback_id) <= 255:
+            raise ValueError(f"RobStride MIT feedback_id/host_id must be in 1..255, got {feedback_id}")
+        m = self._abi.lib.motor_controller_add_robstride_mit_motor(
+            self._require_open(), motor_id, feedback_id, model.encode()
+        )
+        if not m:
+            raise CallError(f"add_robstride_mit_motor failed: {_err_text()}")
         return Motor(m)
 
     def add_hightorque_motor(self, motor_id: int, feedback_id: int, model: str) -> "Motor":
@@ -459,6 +486,58 @@ class Motor:
         )
         return int(fault_raw.value), int(warning_raw.value)
 
+    def robstride_mit_request_fault(self) -> None:
+        """Ask a RobStride MIT motor for its fault word, without waiting and without clearing
+        faults. Read the reply with `robstride_mit_get_fault()`."""
+        _ok(
+            self._abi.lib.motor_handle_robstride_mit_request_fault(self._require_open()),
+            "robstride_mit_request_fault",
+        )
+
+    def robstride_mit_get_fault(self) -> RobstrideMitFault | None:
+        """The latest fault word a RobStride MIT motor sent, with its age and the number received
+        so far; `None` until the first one arrives."""
+        has = c_uint8(0)
+        word = c_uint32(0)
+        age_ns = c_uint64(0)
+        sequence = c_uint64(0)
+        legacy_format = c_uint8(0)
+        _ok(
+            self._abi.lib.motor_handle_robstride_mit_get_fault(
+                self._require_open(),
+                ctypes.byref(has),
+                ctypes.byref(word),
+                ctypes.byref(age_ns),
+                ctypes.byref(sequence),
+                ctypes.byref(legacy_format),
+            ),
+            "robstride_mit_get_fault",
+        )
+        if not has.value:
+            return None
+        return RobstrideMitFault(
+            fault_word=int(word.value),
+            age_s=int(age_ns.value) / 1_000_000_000,
+            sequence=int(sequence.value),
+            legacy_format=bool(legacy_format.value),
+        )
+
+    def robstride_mit_get_run_mode(self, timeout_ms: int = 120) -> int | None:
+        """Read a RobStride MIT motor's run mode (0 is MIT), or `None` if it does not answer.
+
+        Legacy firmware (before RS00 0.0.3.27 and RS02 0.2.3.32) has no parameter access. Such a
+        motor reports neither its run mode nor, in `status_code`, whether its drive is enabled.
+        """
+        has = c_uint8(0)
+        run_mode = c_uint8(0)
+        _ok(
+            self._abi.lib.motor_handle_robstride_mit_get_run_mode(
+                self._require_open(), int(timeout_ms), ctypes.byref(has), ctypes.byref(run_mode)
+            ),
+            "robstride_mit_get_run_mode",
+        )
+        return int(run_mode.value) if has.value else None
+
     def robstride_set_device_id(self, new_device_id: int) -> None:
         if not 1 <= int(new_device_id) <= 255:
             raise ValueError(f"RobStride new_device_id must be in 1..255, got {new_device_id}")
@@ -601,6 +680,7 @@ class Motor:
                 torq=float(state.torq),
                 t_mos=float(state.t_mos),
                 t_rotor=float(state.t_rotor),
+                fault_code=int(state.fault_code),
             ),
             feedback_age_s=int(metadata.feedback_age_ns) / 1_000_000_000,
             feedback_sequence=int(metadata.feedback_sequence),

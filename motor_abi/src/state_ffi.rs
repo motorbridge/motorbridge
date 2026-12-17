@@ -50,6 +50,10 @@ fn damiao_fault_code(state: &motor_vendor_damiao::MotorFeedbackState) -> u8 {
 /// - Hightorque: 表3 故障码(反馈帧 byte1,vendor 解码后 `state.fault_code`)。
 /// - Robstride: 状态帧六故障标志拼位域(`robstride_fault_code`)。
 /// - Damiao: 协议状态枚举 0x08–0x0E 故障段(`damiao_fault_code`)。
+/// - RobStride MIT: the feedback frame's flags, bit 0 the fault flag and bit 1 the warning flag; the fault
+///   word itself comes from `motor_handle_robstride_mit_get_fault`. status_code is the mode state (0
+///   reset, 1 calibration, 2 run); legacy firmware leaves both at 0. t_rotor is the winding temperature,
+///   and t_mos is 0: the protocol reports no driver temperature.
 /// - Hexfellow / MyActuator: 协议无故障码,恒 0。
 fn latest_snapshot(
     motor: &MotorHandleInner,
@@ -130,6 +134,24 @@ fn latest_snapshot(
                     // 状态帧六故障标志拼位域(bit5..bit0:未标定/堵转/
                     // 编码器故障/过温/过流/欠压),可多故障并存。
                     fault_code: robstride_fault_code(&state),
+                },
+                snapshot_metadata(&snapshot),
+            )
+        })),
+        MotorHandleInner::RobstrideMit(m) => Ok(m.latest_state_snapshot().map(|snapshot| {
+            let state = snapshot.state;
+            (
+                MotorState {
+                    has_value: 1,
+                    can_id: state.motor_id,
+                    arbitration_id: u32::from(m.feedback_id),
+                    status_code: state.mode_state,
+                    pos: state.position_rad,
+                    vel: state.velocity_rad_s,
+                    torq: state.torque_nm,
+                    t_mos: 0.0,
+                    t_rotor: state.winding_temp_c,
+                    fault_code: u8::from(state.has_fault) | (u8::from(state.has_warning) << 1),
                 },
                 snapshot_metadata(&snapshot),
             )

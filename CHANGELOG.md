@@ -7,6 +7,41 @@ Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- RobStride MIT (`robstride_mit`, standard-frame `F_CMD=2`) is available from
+  the C ABI and the Python and C++ bindings:
+  `motor_controller_add_robstride_mit_motor` /
+  `Controller.add_robstride_mit_motor(...)`. `send_mit` only sends, and the
+  motor's reply feeds `get_state_snapshot()` with the mode state in
+  `status_code`, the fault and warning flags in bits 0 and 1 of `fault_code`
+  and the winding temperature in `t_rotor`. The fault word is read
+  without clearing it through `robstride_mit_request_fault` /
+  `robstride_mit_get_fault`, and the run mode through
+  `robstride_mit_get_run_mode`.
+- RobStride MIT: `rs-01` and `rs-02` pack and unpack over their own ranges
+  (±44 rad/s, ±17 N·m) instead of the `rs-00` ranges (±33 rad/s, ±14 N·m).
+- RobStride MIT: model `rs-02-p12.5` for RS02 firmware up to 0.2.2.11, which
+  maps position over ±12.5 rad instead of ±12.57.
+- RobStride MIT: legacy firmware (before RS00 0.0.3.27 and RS02 0.2.3.32) is
+  handled: its five-byte fault word is decoded and flagged as such, and
+  `read_run_mode` returns `None` when a motor has no parameter access.
+- RobStride MIT: `RobstrideMitController::new_shared(core)` for mixed-vendor
+  buses.
+
+### Fixed
+
+- RobStride MIT: several motors on one host ID no longer take each other's
+  replies; a reply is routed by the motor ID in its first byte.
+- RobStride MIT: a host ID above 127, such as the default `0xFD`, is accepted.
+- RobStride MIT: a command is only answered by a reply received after it was
+  sent, and NaN or infinite MIT values are rejected instead of being packed
+  as the bottom of their range.
+- RobStride MIT: an MIT command whose packed bytes start like a management
+  command (position, velocity and kp at the top of their ranges with kd above
+  4.98) is rejected instead of being sent as an enable, stop or zero.
+- Python: `get_state_snapshot()` reports `fault_code`.
+
 ## [0.6.1] - 2026-11-20
 
 ### Fixed

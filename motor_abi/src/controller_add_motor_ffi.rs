@@ -60,6 +60,11 @@ add_motor_ffi!(
     Robstride
 );
 add_motor_ffi!(
+    motor_controller_add_robstride_mit_motor,
+    ensure_robstride_mit_controller,
+    RobstrideMit
+);
+add_motor_ffi!(
     motor_controller_add_myactuator_motor,
     ensure_myactuator_controller,
     MyActuator

@@ -17,3 +17,11 @@ def test_api_surface_includes_binding_parity_metadata() -> None:
     assert "Motor.robstride_get_fault_report()" in surface["bindings"]["motor_methods"]
     assert "motor_handle_get_state_snapshot" in surface["abi"]["state_and_feedback"]
     assert "Motor.get_state_snapshot()" in surface["bindings"]["motor_methods"]
+    assert "motor_controller_add_robstride_mit_motor" in surface["abi"]["controller"]
+    assert "motor_handle_robstride_mit_get_fault" in surface["abi"]["robstride_mit"]
+    assert (
+        "Controller.add_robstride_mit_motor(motor_id, feedback_id, model)"
+        in surface["bindings"]["controller_methods"]
+    )
+    assert "Motor.robstride_mit_get_run_mode(timeout_ms)" in surface["bindings"]["motor_methods"]
+    assert "robstride_mit" in surface["vendors"]

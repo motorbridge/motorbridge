@@ -25,6 +25,7 @@
       "motor_controller_add_hexfellow_motor",
       "motor_controller_add_myactuator_motor",
       "motor_controller_add_robstride_motor",
+      "motor_controller_add_robstride_mit_motor",
       "motor_controller_add_hightorque_motor"
     ],
     "motor_lifecycle": [
@@ -77,6 +78,11 @@
       "motor_handle_robstride_get_param_u16",
       "motor_handle_robstride_get_param_u32",
       "motor_handle_robstride_get_param_f32"
+    ],
+    "robstride_mit": [
+      "motor_handle_robstride_mit_request_fault",
+      "motor_handle_robstride_mit_get_fault",
+      "motor_handle_robstride_mit_get_run_mode"
     ]
   },
   "bindings": {
@@ -96,6 +102,7 @@
       "Controller.add_hexfellow_motor(motor_id, feedback_id, model)",
       "Controller.add_myactuator_motor(motor_id, feedback_id, model)",
       "Controller.add_robstride_motor(motor_id, feedback_id, model)",
+      "Controller.add_robstride_mit_motor(motor_id, feedback_id, model)",
       "Controller.add_hightorque_motor(motor_id, feedback_id, model)"
     ],
     "motor_methods": [
@@ -134,6 +141,9 @@
       "Motor.robstride_get_param_u16(param_id, timeout_ms)",
       "Motor.robstride_get_param_u32(param_id, timeout_ms)",
       "Motor.robstride_get_param_f32(param_id, timeout_ms)",
+      "Motor.robstride_mit_request_fault()",
+      "Motor.robstride_mit_get_fault()",
+      "Motor.robstride_mit_get_run_mode(timeout_ms)",
       "Motor.damiao_get_param_f32(param_id, timeout_ms)",
       "Motor.damiao_get_param_u32(param_id, timeout_ms)",
       "Motor.damiao_write_param_f32(param_id, value)",
@@ -167,6 +177,7 @@
   "vendors": [
     "damiao",
     "robstride",
+    "robstride_mit",
     "myactuator",
     "hexfellow",
     "hightorque"

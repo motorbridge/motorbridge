@@ -60,6 +60,15 @@ struct State {
   float t_rotor;
 };
 
+// Latest fault word of a RobStride MIT motor: 0 means no fault.
+struct RobstrideMitFault {
+  uint32_t fault_word;
+  double age_s;
+  uint64_t sequence;
+  // The reply was five bytes long, as only legacy firmware sends it.
+  bool legacy_format;
+};
+
 struct StateSnapshot {
   State state;
   double feedback_age_s;
@@ -274,6 +283,39 @@ class Motor {
     check_rc(motor_handle_robstride_get_fault_report(ptr_, &fault_raw, &warning_raw),
              "robstride_get_fault_report");
     return {fault_raw, warning_raw};
+  }
+
+  // Asks for the fault word without waiting and without clearing faults.
+  void robstride_mit_request_fault() {
+    require_open();
+    check_rc(motor_handle_robstride_mit_request_fault(ptr_), "robstride_mit_request_fault");
+  }
+
+  std::optional<RobstrideMitFault> robstride_mit_get_fault() const {
+    require_open();
+    uint8_t has_value = 0;
+    uint32_t fault_word = 0;
+    uint64_t age_ns = 0;
+    uint64_t sequence = 0;
+    uint8_t legacy_format = 0;
+    check_rc(motor_handle_robstride_mit_get_fault(ptr_, &has_value, &fault_word, &age_ns, &sequence,
+                                                  &legacy_format),
+             "robstride_mit_get_fault");
+    if (!has_value) return std::nullopt;
+    return RobstrideMitFault{fault_word, static_cast<double>(age_ns) / 1'000'000'000.0, sequence,
+                             legacy_format != 0};
+  }
+
+  // Run mode (0 is MIT), or nullopt when the motor does not answer: legacy firmware has no
+  // parameter access.
+  std::optional<uint8_t> robstride_mit_get_run_mode(uint32_t timeout_ms = 120) {
+    require_open();
+    uint8_t has_value = 0;
+    uint8_t run_mode = 0;
+    check_rc(motor_handle_robstride_mit_get_run_mode(ptr_, timeout_ms, &has_value, &run_mode),
+             "robstride_mit_get_run_mode");
+    if (!has_value) return std::nullopt;
+    return run_mode;
   }
 
   void robstride_set_device_id(uint8_t new_device_id) {
@@ -502,6 +544,23 @@ class Controller {
         motor_controller_add_robstride_motor(handle_->ptr, motor_id, feedback_id, model.c_str());
     if (!m) {
       throw Error("add_robstride_motor failed: " + last_error_message());
+    }
+    return Motor(handle_, m);
+  }
+
+  // RobStride on the standard-frame MIT protocol; feedback_id is the host ID, 0xFD by default.
+  Motor add_robstride_mit_motor(uint16_t motor_id, uint16_t feedback_id,
+                                const std::string& model) {
+    if (motor_id < 1 || motor_id > 127) {
+      throw Error("RobStride MIT motor_id must be in 1..127");
+    }
+    if (feedback_id < 1 || feedback_id > 255) {
+      throw Error("RobStride MIT feedback_id/host_id must be in 1..255");
+    }
+    MotorHandle* m = motor_controller_add_robstride_mit_motor(handle_->ptr, motor_id, feedback_id,
+                                                              model.c_str());
+    if (!m) {
+      throw Error("add_robstride_mit_motor failed: " + last_error_message());
     }
     return Motor(handle_, m);
   }

@@ -13,6 +13,7 @@ use motor_vendor_myactuator::{
 use motor_vendor_robstride::{
     ControlMode as RobstrideControlMode, ParameterValue, RobstrideController, RobstrideMotor,
 };
+use motor_vendor_robstride_mit::{RobstrideMitController, RobstrideMitMotor};
 use std::cell::RefCell;
 use std::f32::consts::PI;
 use std::ffi::{c_char, CStr, CString};
@@ -33,7 +34,7 @@ const ABI_CAPABILITIES: &str = r#"{
     "version": "__MOTORBRIDGE_VERSION__"
   },
   "transports": ["socketcan", "socketcanfd", "dm-serial", "dm-device", "mcu-serial"],
-  "vendors": ["damiao", "robstride", "myactuator", "hexfellow", "hightorque"],
+  "vendors": ["damiao", "robstride", "robstride_mit", "myactuator", "hexfellow", "hightorque"],
   "features": {
     "state_cache": true,
     "state_snapshot_metadata": true,
@@ -41,6 +42,7 @@ const ABI_CAPABILITIES: &str = r#"{
     "control_modes": ["mit", "pos-vel", "vel", "force-pos", "robstride-pos-vel-pp", "robstride-pos-vel-csp"],
     "damiao": ["dm-serial", "dm-device", "register_u32", "register_f32", "param_u32", "param_f32", "set_can_timeout_ms"],
     "robstride": ["ping", "ping_host_id", "fault_report", "active_report", "device_id", "param_i8", "param_u8", "param_u16", "param_u32", "param_f32", "param_f32_host_id", "pos_vel_pp", "pos_vel_csp"],
+    "robstride_mit": ["mit", "fault_word", "run_mode", "legacy_firmware"],
     "myactuator": ["param_i8", "param_u8", "param_u16", "param_u32", "param_f32"],
     "hexfellow": ["socketcanfd", "mit", "pos_vel"],
     "hightorque": ["mit", "vel", "pos_vel", "pos_vel_acc", "pos_classic", "torque", "dq_voltage", "dq_current", "brake", "set_run_mode", "write_register", "periodic_report", "request_register", "get_register", "fault_code"]
@@ -136,6 +138,7 @@ struct BoundController {
     hexfellow: Option<HexfellowController>,
     myactuator: Option<MyActuatorController>,
     robstride: Option<RobstrideController>,
+    robstride_mit: Option<RobstrideMitController>,
     hightorque: Option<HightorqueController>,
 }
 
@@ -148,6 +151,7 @@ impl BoundController {
             hexfellow: None,
             myactuator: None,
             robstride: None,
+            robstride_mit: None,
             hightorque: None,
         }
     }
@@ -161,6 +165,7 @@ enum Vendor {
     Hexfellow,
     MyActuator,
     Robstride,
+    RobstrideMit,
     Hightorque,
 }
 
@@ -171,6 +176,7 @@ impl Vendor {
             Vendor::Hexfellow => "Hexfellow",
             Vendor::MyActuator => "MyActuator",
             Vendor::Robstride => "RobStride",
+            Vendor::RobstrideMit => "RobStride MIT",
             Vendor::Hightorque => "HighTorque",
         }
     }
@@ -299,6 +305,12 @@ ensure_vendor_controller!(
     robstride
 );
 ensure_vendor_controller!(
+    ensure_robstride_mit_controller,
+    Vendor::RobstrideMit,
+    RobstrideMitController,
+    robstride_mit
+);
+ensure_vendor_controller!(
     ensure_hightorque_controller,
     Vendor::Hightorque,
     HightorqueController,
@@ -327,6 +339,7 @@ enum MotorHandleInner {
     Hexfellow(Arc<HexfellowMotor>),
     MyActuator(Arc<MyActuatorMotor>),
     Robstride(Arc<RobstrideMotor>),
+    RobstrideMit(Arc<RobstrideMitMotor>),
     Hightorque(Arc<HightorqueMotor>),
 }
 
@@ -432,6 +445,7 @@ mod motor_control_ffi;
 mod motor_lifecycle_ffi;
 mod motor_register_ffi;
 mod param_ffi;
+mod robstride_mit_ffi;
 mod state_ffi;
 mod vendor_params;
 
@@ -450,6 +464,7 @@ mod tests {
             Vendor::Damiao,
             Vendor::MyActuator,
             Vendor::Robstride,
+            Vendor::RobstrideMit,
             Vendor::Hightorque,
         ];
         for t in [Transport::McuSerial, Transport::SocketCan] {
@@ -473,6 +488,7 @@ mod tests {
             Vendor::Damiao,
             Vendor::MyActuator,
             Vendor::Robstride,
+            Vendor::RobstrideMit,
             Vendor::Hightorque,
         ] {
             assert!(
@@ -492,6 +508,7 @@ mod tests {
             Vendor::Hexfellow,
             Vendor::MyActuator,
             Vendor::Robstride,
+            Vendor::RobstrideMit,
             Vendor::Hightorque,
         ] {
             assert!(
@@ -514,6 +531,7 @@ mod tests {
             Vendor::Damiao,
             Vendor::MyActuator,
             Vendor::Robstride,
+            Vendor::RobstrideMit,
             Vendor::Hightorque,
         ] {
             assert_eq!(v.socketcan_transport(), Transport::SocketCan);

@@ -80,6 +80,7 @@ MotorHandle* motor_controller_add_damiao_motor(MotorController* controller, uint
 MotorHandle* motor_controller_add_hexfellow_motor(MotorController* controller, uint16_t motor_id, uint16_t feedback_id, const char* model);
 MotorHandle* motor_controller_add_myactuator_motor(MotorController* controller, uint16_t motor_id, uint16_t feedback_id, const char* model);
 MotorHandle* motor_controller_add_robstride_motor(MotorController* controller, uint16_t motor_id, uint16_t feedback_id, const char* model);
+MotorHandle* motor_controller_add_robstride_mit_motor(MotorController* controller, uint16_t motor_id, uint16_t feedback_id, const char* model);
 MotorHandle* motor_controller_add_hightorque_motor(MotorController* controller, uint16_t motor_id, uint16_t feedback_id, const char* model);
 void motor_handle_free(MotorHandle* motor);
 
@@ -120,6 +121,9 @@ int32_t motor_handle_robstride_ping(MotorHandle* motor, uint8_t* out_device_id, 
 int32_t motor_handle_robstride_ping_host_id(MotorHandle* motor, uint16_t host_id, uint32_t timeout_ms, uint8_t* out_device_id, uint8_t* out_responder_id);
 int32_t motor_handle_robstride_get_param_f32_host_id(MotorHandle* motor, uint16_t param_id, uint16_t host_id, uint32_t timeout_ms, float* out_value);
 int32_t motor_handle_robstride_get_fault_report(MotorHandle* motor, uint32_t* out_fault_raw, uint32_t* out_warning_raw);
+int32_t motor_handle_robstride_mit_request_fault(MotorHandle* motor);
+int32_t motor_handle_robstride_mit_get_fault(MotorHandle* motor, uint8_t* out_has_value, uint32_t* out_fault_word, uint64_t* out_age_ns, uint64_t* out_sequence, uint8_t* out_legacy_format);
+int32_t motor_handle_robstride_mit_get_run_mode(MotorHandle* motor, uint32_t timeout_ms, uint8_t* out_has_value, uint8_t* out_run_mode);
 int32_t motor_handle_robstride_set_device_id(MotorHandle* motor, uint8_t new_device_id);
 int32_t motor_handle_robstride_set_active_report(MotorHandle* motor, uint8_t enabled);
 int32_t motor_handle_robstride_write_param_i8(MotorHandle* motor, uint16_t param_id, int8_t value);

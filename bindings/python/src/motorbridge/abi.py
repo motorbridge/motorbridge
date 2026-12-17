@@ -160,6 +160,8 @@ class Abi:
         lib.motor_controller_add_myactuator_motor.restype = c_void_p
         lib.motor_controller_add_robstride_motor.argtypes = [c_void_p, c_uint16, c_uint16, c_char_p]
         lib.motor_controller_add_robstride_motor.restype = c_void_p
+        lib.motor_controller_add_robstride_mit_motor.argtypes = [c_void_p, c_uint16, c_uint16, c_char_p]
+        lib.motor_controller_add_robstride_mit_motor.restype = c_void_p
         lib.motor_controller_add_hightorque_motor.argtypes = [c_void_p, c_uint16, c_uint16, c_char_p]
         lib.motor_controller_add_hightorque_motor.restype = c_void_p
 
@@ -249,6 +251,17 @@ class Abi:
         lib.motor_handle_robstride_get_param_f32_host_id.restype = c_int32
         lib.motor_handle_robstride_get_fault_report.argtypes = [c_void_p, POINTER(c_uint32), POINTER(c_uint32)]
         lib.motor_handle_robstride_get_fault_report.restype = c_int32
+        lib.motor_handle_robstride_mit_request_fault.argtypes = [c_void_p]
+        lib.motor_handle_robstride_mit_request_fault.restype = c_int32
+        lib.motor_handle_robstride_mit_get_fault.argtypes = [
+            c_void_p, POINTER(c_uint8), POINTER(c_uint32), POINTER(c_uint64), POINTER(c_uint64),
+            POINTER(c_uint8),
+        ]
+        lib.motor_handle_robstride_mit_get_fault.restype = c_int32
+        lib.motor_handle_robstride_mit_get_run_mode.argtypes = [
+            c_void_p, c_uint32, POINTER(c_uint8), POINTER(c_uint8)
+        ]
+        lib.motor_handle_robstride_mit_get_run_mode.restype = c_int32
         lib.motor_handle_robstride_set_device_id.argtypes = [c_void_p, c_uint8]
         lib.motor_handle_robstride_set_device_id.restype = c_int32
         lib.motor_handle_robstride_set_active_report.argtypes = [c_void_p, c_uint8]
