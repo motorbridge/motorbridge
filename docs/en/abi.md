@@ -69,6 +69,7 @@ replies do not make cached feedback appear fresh.
 - Damiao: `motor_controller_add_damiao_motor(...)`
 - Hexfellow: `motor_controller_add_hexfellow_motor(...)` (CAN-FD path via `socketcanfd`)
 - RobStride: `motor_controller_add_robstride_motor(...)`
+- RobStride MIT (standard-frame `F_CMD=2`): `motor_controller_add_robstride_mit_motor(...)`
 - MyActuator: `motor_controller_add_myactuator_motor(...)`
 - HighTorque: `motor_controller_add_hightorque_motor(...)`
 
@@ -110,6 +111,39 @@ RobStride extensions:
 - `motor_handle_robstride_get_param_f32_host_id`
 - `motor_handle_robstride_write_param_i8/u8/u16/u32/f32`
 - `motor_handle_robstride_get_param_i8/u8/u16/u32/f32`
+
+RobStride MIT (standard-frame protocol, classic CAN):
+
+- `feedback_id` is the host ID the motor answers on (`0xFD` by default). All
+  motors of a bus may share it: replies are routed by the motor ID in their
+  first byte.
+- `motor_handle_send_mit` only sends, packed over the model's ranges (`rs-00`:
+  ±33 rad/s, ±14 N·m; `rs-01`/`rs-02`: ±44 rad/s, ±17 N·m), and rejects NaN and
+  infinite values. It also rejects a command that would pack to a management
+  command (enable, stop, zero, ...): position, velocity and kp at the top of
+  their ranges with kd above 4.98. The motor's reply updates the state snapshot.
+- Position is packed over ±12.57 rad, except by `rs-02-p12.5` (±12.5 rad), the
+  model for RS02 firmware up to 0.2.2.11. The protocol has no firmware version
+  query, so the caller picks the model.
+- `motor_handle_enable`, `motor_handle_disable` and
+  `motor_handle_set_zero_position` wait up to 250 ms for the motor's feedback
+  and fail without it.
+- State: `status_code` is the mode state (0 reset, 1 calibration, 2 run),
+  `fault_code` holds the feedback flags (bit 0 fault, bit 1 warning) and
+  `t_rotor` is the winding temperature; `t_mos` is 0, as the protocol reports no
+  driver temperature.
+- `motor_handle_request_feedback` is a no-op: the protocol has no state query
+  without a side effect. `motor_handle_clear_error` clears faults and is
+  answered with feedback; ask for the fault word first.
+- `motor_handle_robstride_mit_request_fault` asks for the fault word without
+  clearing it, and `motor_handle_robstride_mit_get_fault` reads the latest one
+  with its age and count, and whether it came in legacy firmware's five-byte
+  format.
+- `motor_handle_robstride_mit_get_run_mode` reads the run mode (0 is MIT).
+- Legacy firmware (before RS00 0.0.3.27 and RS02 0.2.3.32) answers the fault
+  query with five bytes, which is handled; it does not answer the run mode
+  read (`out_has_value = 0`) and leaves `status_code` at 0, so torque state
+  cannot be confirmed from feedback on those motors.
 
 ## Typical Call Flow
 

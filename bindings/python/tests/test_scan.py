@@ -58,7 +58,7 @@ class RobstrideScanTests(unittest.TestCase):
             param_timeout_ms=120,
         )
 
-        with patch.object(scan, "Controller", FakeController):
+        with patch("motorbridge.cli.common.Controller", FakeController):
             found = scan._scan_robstride(args, 1, 1)
 
         self.assertEqual(

@@ -104,6 +104,13 @@ RobStride-specific wrapper helpers include:
 - `robstride_get_param_i8/u8/u16/u32/f32(param_id, timeout_ms)`
 - `robstride_write_param_i8/u8/u16/u32/f32(param_id, value)`
 
+RobStride MIT (standard-frame `F_CMD=2`) motors are added with
+`add_robstride_mit_motor(motor_id, host_id, model)` and have:
+
+- `robstride_mit_request_fault()`
+- `robstride_mit_get_fault()`
+- `robstride_mit_get_run_mode(timeout_ms)`
+
 MyActuator:
 
 ```cpp

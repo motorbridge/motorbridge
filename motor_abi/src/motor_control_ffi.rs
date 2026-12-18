@@ -30,6 +30,20 @@ pub extern "C" fn motor_handle_ensure_mode(
                 m.ensure_control_mode(rs_mode, Duration::from_millis(timeout_ms as u64))
                     .map_err(|e| e.to_string())
             }
+            // The standard-frame protocol drives MIT only. Legacy firmware does not answer the
+            // run mode read, so no answer passes.
+            MotorHandleInner::RobstrideMit(m) => {
+                if mode != 1 {
+                    return Err("RobStride MIT mode must be 1(MIT)".to_string());
+                }
+                match m
+                    .read_run_mode(Duration::from_millis(timeout_ms as u64))
+                    .map_err(|e| e.to_string())?
+                {
+                    None | Some(motor_vendor_robstride_mit::MODE_MIT) => Ok(()),
+                    Some(run_mode) => Err(format!("motor is in run mode {run_mode}, not MIT")),
+                }
+            }
             MotorHandleInner::Hightorque(m) => m
                 .ensure_control_mode(mode, Duration::from_millis(timeout_ms as u64))
                 .map_err(|e| e.to_string()),
@@ -78,6 +92,15 @@ pub extern "C" fn motor_handle_send_mit(
             }
             MotorHandleInner::Robstride(m) => m
                 .send_cmd_mit(
+                    target_position,
+                    target_velocity,
+                    stiffness,
+                    damping,
+                    feedforward_torque,
+                )
+                .map_err(|e| e.to_string()),
+            MotorHandleInner::RobstrideMit(m) => m
+                .send_mit(
                     target_position,
                     target_velocity,
                     stiffness,
@@ -142,6 +165,9 @@ pub extern "C" fn motor_handle_send_pos_vel(
                         .map_err(|e| e.to_string())
                 })
             }
+            MotorHandleInner::RobstrideMit(_) => {
+                Err("send_pos_vel is not supported for RobStride MIT".to_string())
+            }
             MotorHandleInner::Hightorque(m) => m
                 .send_cmd_pos_vel(target_position, velocity_limit)
                 .map_err(|e| e.to_string()),
@@ -198,6 +224,9 @@ pub extern "C" fn motor_handle_send_vel(motor: *mut MotorHandle, target_velocity
             MotorHandleInner::Robstride(m) => m
                 .set_velocity_target(target_velocity)
                 .map_err(|e| e.to_string()),
+            MotorHandleInner::RobstrideMit(_) => {
+                Err("send_vel is not supported for RobStride MIT".to_string())
+            }
             MotorHandleInner::Hightorque(m) => {
                 m.send_cmd_vel(target_velocity).map_err(|e| e.to_string())
             }
@@ -226,6 +255,9 @@ pub extern "C" fn motor_handle_send_force_pos(
             MotorHandleInner::Robstride(_) => {
                 Err("send_force_pos is not supported for RobStride".to_string())
             }
+            MotorHandleInner::RobstrideMit(_) => {
+                Err("send_force_pos is not supported for RobStride MIT".to_string())
+            }
             MotorHandleInner::Hightorque(m) => m
                 .send_cmd_force_pos(target_position, velocity_limit, torque_limit_ratio)
                 .map_err(|e| e.to_string()),
@@ -245,6 +277,10 @@ pub extern "C" fn motor_handle_store_parameters(motor: *mut MotorHandle) -> i32 
                 Err("store_parameters is not supported for MyActuator".to_string())
             }
             MotorHandleInner::Robstride(m) => m.save_parameters().map_err(|e| e.to_string()),
+            MotorHandleInner::RobstrideMit(m) => m
+                .save(Duration::from_millis(300))
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
             MotorHandleInner::Hightorque(m) => m.store_parameters().map_err(|e| e.to_string()),
         }
     })
@@ -275,6 +311,10 @@ pub extern "C" fn motor_handle_request_feedback(motor: *mut MotorHandle) -> i32 
             // record_play.py, which no longer exists) is composed by the
             // caller: send the same frame and block for the reply via
             // motor_handle_hightorque_get_register(0x01, 3).
+            // The standard-frame protocol has no state query without a side effect: only
+            // commands answer with feedback. `motor_handle_clear_error` is the one that
+            // commands nothing; check `motor_handle_robstride_mit_request_fault` first.
+            MotorHandleInner::RobstrideMit(_) => Ok(()),
             MotorHandleInner::Hightorque(m) => {
                 m.request_motor_feedback().map_err(|e| e.to_string())
             }
@@ -314,6 +354,10 @@ pub extern "C" fn motor_handle_stop(motor: *mut MotorHandle) -> i32 {
             MotorHandleInner::MyActuator(m) => m.stop_motor().map_err(|e| e.to_string()),
             MotorHandleInner::Robstride(m) => m
                 .controlled_stop(Duration::from_millis(300))
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+            MotorHandleInner::RobstrideMit(m) => m
+                .disable_drive(Duration::from_millis(250))
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
             MotorHandleInner::Hightorque(m) => m.disable().map_err(|e| e.to_string()),

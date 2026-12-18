@@ -262,6 +262,7 @@ dependencies = [
  "motor_vendor_hightorque",
  "motor_vendor_myactuator",
  "motor_vendor_robstride",
+ "motor_vendor_robstride_mit",
 ]
 
 [[package]]

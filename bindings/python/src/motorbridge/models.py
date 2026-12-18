@@ -31,3 +31,17 @@ class MotorStateSnapshot:
     state: MotorState
     feedback_age_s: float
     feedback_sequence: int
+
+
+@dataclass(frozen=True)
+class RobstrideMitFault:
+    """The latest fault word of a RobStride MIT motor: 0 means no fault.
+
+    `legacy_format` is set when the reply was five bytes long, as only legacy firmware (before
+    RS00 0.0.3.27 and RS02 0.2.3.32) sends it.
+    """
+
+    fault_word: int
+    age_s: float
+    sequence: int
+    legacy_format: bool = False

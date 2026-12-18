@@ -59,6 +59,7 @@ ABI 对外保持一套统一控制接口。
 - Damiao：`motor_controller_add_damiao_motor(...)`
 - Hexfellow：`motor_controller_add_hexfellow_motor(...)`（通过 `socketcanfd` 走 CAN-FD）
 - RobStride：`motor_controller_add_robstride_motor(...)`
+- RobStride MIT（标准帧 `F_CMD=2`）：`motor_controller_add_robstride_mit_motor(...)`
 - MyActuator：`motor_controller_add_myactuator_motor(...)`
 - HighTorque：`motor_controller_add_hightorque_motor(...)`
 
