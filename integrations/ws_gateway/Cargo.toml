@@ -19,6 +19,7 @@ motor_vendor_hightorque = { path = "../../motor_vendors/hightorque" }
 motor_vendor_huayi = { path = "../../motor_vendors/huayi" }
 motor_vendor_myactuator = { path = "../../motor_vendors/myactuator" }
 motor_vendor_robstride = { path = "../../motor_vendors/robstride" }
+motor_canopen = { path = "../../motor_canopen" }
 motor_core = { path = "../../motor_core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

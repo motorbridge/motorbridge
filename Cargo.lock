@@ -776,6 +776,7 @@ name = "ws_gateway"
 version = "0.6.1"
 dependencies = [
  "futures-util",
+ "motor_canopen",
  "motor_core",
  "motor_vendor_damiao",
  "motor_vendor_hexfellow",

@@ -310,7 +310,10 @@ impl SessionCtx {
                         "has_value": true,
                         "motor_id": self.target.motor_id,
                         "mode_display": s.mode_display,
+                        "mode_name": huayi_mode_name(s.mode_display),
                         "statusword": s.statusword,
+                        "status_code": s.statusword,
+                        "status_name": motor_canopen::cia402::decode_statusword(s.statusword).as_str(),
                         "error_code": s.error_code,
                         "pos": s.pos_rad,
                         "vel": s.vel_rad_s,
@@ -544,6 +547,19 @@ fn damiao_register_type_name(ty: DamiaoRegisterDataType) -> &'static str {
     }
 }
 
+/// Huayi `6061h` mode-of-operation display number -> unified mode label
+/// (inverse of the `ensure_mode` string parse in register.rs). Unknown
+/// numbers map to "unknown" so the UI never renders a bare integer.
+fn huayi_mode_name(mode_display: i8) -> &'static str {
+    match mode_display {
+        1 => "pos_vel",
+        3 => "vel",
+        4 => "torque",
+        5 => "mit",
+        _ => "unknown",
+    }
+}
+
 fn robstride_param_type_name(ty: ParameterDataType) -> &'static str {
     match ty {
         ParameterDataType::Int8 => "i8",
@@ -561,5 +577,34 @@ fn robstride_param_value_json(value: RobstrideParameterValue) -> Value {
         RobstrideParameterValue::U16(v) => json!(v),
         RobstrideParameterValue::U32(v) => json!(v),
         RobstrideParameterValue::F32(v) => json!(v),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::huayi_mode_name;
+
+    #[test]
+    fn huayi_mode_name_covers_the_display_numbers() {
+        // inverse of the ensure_mode string parse (register.rs)
+        assert_eq!(huayi_mode_name(1), "pos_vel");
+        assert_eq!(huayi_mode_name(3), "vel");
+        assert_eq!(huayi_mode_name(4), "torque");
+        assert_eq!(huayi_mode_name(5), "mit");
+        assert_eq!(huayi_mode_name(-1), "unknown");
+        assert_eq!(huayi_mode_name(0), "unknown");
+    }
+
+    #[test]
+    fn statusword_decodes_via_shared_cia402_table() {
+        // 0x0237 = Operation Enabled per DS402; 0x0008 = Fault
+        assert_eq!(
+            motor_canopen::cia402::decode_statusword(0x0237).as_str(),
+            "operation_enabled"
+        );
+        assert_eq!(
+            motor_canopen::cia402::decode_statusword(0x0008).as_str(),
+            "fault"
+        );
     }
 }

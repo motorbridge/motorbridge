@@ -414,6 +414,17 @@ RobStride：
 
 作用：开启/关闭周期状态推送。推送周期由网关启动参数 `--dt-ms` 决定。
 
+Huayi 的状态载荷（`state_once` 与 `state` 流一致）额外携带语义解码字段，客户端无需自行解码：
+
+| 字段 | 类型 | 作用 |
+| --- | --- | --- |
+| `statusword` | u16 | `6041h` 状态字原始值 |
+| `status_code` | u16 | 同 `statusword`（对齐其它厂商的字段命名） |
+| `status_name` | string | DS402 状态名（`operation_enabled` / `switch_on_disabled` / `fault` 等） |
+| `mode_display` | i8 | `6061h` 模式号原始值 |
+| `mode_name` | string | 统一模式名（`pos_vel`/`vel`/`torque`/`mit`；未知值 `unknown`） |
+| `error_code` | u16 | `603Fh`/EMCY 错误码 |
+
 参数：
 
 | 字段 | 类型 | 默认值 | 作用 |
