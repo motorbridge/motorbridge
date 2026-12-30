@@ -194,16 +194,16 @@ impl CoreController {
         let handle = thread::spawn(move || {
             let idle_sleep = Duration::from_micros(200);
             while active.load(Ordering::Acquire) {
-                let recv_result = {
-                    match recv_lock.lock() {
-                        Ok(_guard) => bus.recv(Duration::from_millis(0)),
-                        Err(_) => {
-                            active.store(false, Ordering::Release);
-                            return;
-                        }
+                // Held until the frame is stored: otherwise `poll_feedback_once` can store a
+                // newer frame first, and this one then overwrites it.
+                let recv_guard = match recv_lock.lock() {
+                    Ok(guard) => guard,
+                    Err(_) => {
+                        active.store(false, Ordering::Release);
+                        return;
                     }
                 };
-                match recv_result {
+                match bus.recv(Duration::from_millis(0)) {
                     Ok(Some(frame)) => {
                         if frame.is_rx {
                             let snapshot = match devices.lock() {
@@ -233,10 +233,12 @@ impl CoreController {
                     }
                     Ok(None) => {
                         // Idle path: queue is empty, briefly yield CPU.
+                        drop(recv_guard);
                         std::thread::sleep(idle_sleep);
                     }
                     Err(_) => {
                         // Keep worker alive on transient bus errors so upper layers remain stable.
+                        drop(recv_guard);
                         std::thread::sleep(idle_sleep);
                     }
                 }
@@ -339,6 +341,7 @@ mod tests {
     use crate::device::MotorDevice;
     use crate::test_support::MockBus;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
 
     struct FakeDevice {
         id: u16,
@@ -396,6 +399,55 @@ mod tests {
             Ok(())
         }
     }
+
+    /// Holds its first frame between "taken from the bus" and "stored" until released.
+    struct HoldFirstDevice {
+        frames_seen: AtomicUsize,
+        holding: mpsc::Sender<()>,
+        release: Mutex<mpsc::Receiver<()>>,
+        stored: mpsc::Sender<u8>,
+    }
+
+    impl MotorDevice for HoldFirstDevice {
+        fn vendor(&self) -> &'static str {
+            "fake"
+        }
+
+        fn model(&self) -> &str {
+            "hold-first"
+        }
+
+        fn motor_id(&self) -> u16 {
+            1
+        }
+
+        fn feedback_id(&self) -> u16 {
+            0x11
+        }
+
+        fn enable(&self) -> Result<()> {
+            Ok(())
+        }
+
+        fn disable(&self) -> Result<()> {
+            Ok(())
+        }
+
+        fn accepts_frame(&self, _frame: &CanFrame) -> bool {
+            true
+        }
+
+        fn process_feedback_frame(&self, frame: CanFrame) -> Result<()> {
+            if self.frames_seen.fetch_add(1, Ordering::SeqCst) == 0 {
+                let _ = self.holding.send(());
+                let _ = self.release.lock().unwrap().recv_timeout(TEST_TIMEOUT);
+            }
+            let _ = self.stored.send(frame.data[0]);
+            Ok(())
+        }
+    }
+
+    const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
     fn rx_frame(id: u32) -> CanFrame {
         CanFrame {
@@ -494,6 +546,42 @@ mod tests {
         ctrl.poll_feedback_once()
             .expect("manual poll should still work");
         assert!(d1.processed_count.load(Ordering::SeqCst) >= 1);
+        ctrl.close_bus().expect("close");
+    }
+
+    #[test]
+    fn manual_poll_cannot_store_newer_frame_before_background_poll_stores_older() {
+        let bus = Arc::new(MockBus::new());
+        for seq in [1, 2] {
+            let mut frame = rx_frame(0x11);
+            frame.data[0] = seq;
+            bus.push_rx(frame);
+        }
+        let (holding_tx, holding) = mpsc::channel();
+        let (release, release_rx) = mpsc::channel();
+        let (stored_tx, stored) = mpsc::channel();
+
+        let ctrl = CoreController::new(bus);
+        ctrl.add_device(Arc::new(HoldFirstDevice {
+            frames_seen: AtomicUsize::new(0),
+            holding: holding_tx,
+            release: Mutex::new(release_rx),
+            stored: stored_tx,
+        }))
+        .expect("add device");
+        holding
+            .recv_timeout(TEST_TIMEOUT)
+            .expect("polling thread takes frame 1");
+
+        // Frame 1 is taken but not stored. If the lock is free now, a manual poll gets in
+        // and stores frame 2 first; if it is held, no poll can.
+        if ctrl.recv_lock.try_lock().is_ok() {
+            ctrl.poll_feedback_once().expect("poll");
+        }
+        release.send(()).expect("release frame 1");
+
+        let order = [(); 2].map(|_| stored.recv_timeout(TEST_TIMEOUT).expect("frame stored"));
+        assert_eq!(order, [1, 2], "older frame stored after a newer one");
         ctrl.close_bus().expect("close");
     }
 

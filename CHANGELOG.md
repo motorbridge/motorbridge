@@ -7,6 +7,12 @@ Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- `motor_core`: the background polling thread now holds the receive lock until
+  the frame it took is stored. A concurrent `poll_feedback_once()` could
+  otherwise store a newer frame first and have it overwritten by the older one.
+
 ## [0.6.1] - 2026-11-20
 
 ### Fixed
