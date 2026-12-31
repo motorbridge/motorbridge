@@ -120,8 +120,23 @@ impl CoreController {
         self.apply_bulk_device_op(|d| d.enable())
     }
 
+    /// Attempt to disable every device and report all failed motor IDs and errors.
     pub fn disable_all(&self) -> Result<()> {
-        self.apply_bulk_device_op(|d| d.disable())
+        let mut failures = Vec::new();
+        self.apply_bulk_device_op(|d| {
+            if let Err(err) = d.disable() {
+                failures.push(format!("motor {}: {err}", d.motor_id()));
+            }
+            Ok(())
+        })?;
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(MotorError::Io(format!(
+                "disable failed: {}",
+                failures.join("; ")
+            )))
+        }
     }
 
     fn sorted_devices(&self) -> Result<Vec<Arc<dyn MotorDevice>>> {
@@ -251,12 +266,19 @@ impl CoreController {
         Ok(())
     }
 
+    /// Keep RX active for disable acknowledgements, then close the bus even if
+    /// disabling failed. Report both errors if closing the bus also fails.
     pub fn shutdown(&self) -> Result<()> {
-        self.close_inner(true)
+        let disabled = self.disable_all();
+        match (disabled, self.close_bus()) {
+            (Err(a), Err(b)) => Err(MotorError::Io(format!("{a}; close bus: {b}"))),
+            (disable, close) => disable.and(close),
+        }
     }
 
     pub fn close_bus(&self) -> Result<()> {
-        self.close_inner(false)
+        self.stop_polling_thread()?;
+        self.bus.shutdown()
     }
 
     fn stop_polling_thread(&self) -> Result<()> {
@@ -270,14 +292,6 @@ impl CoreController {
             let _ = handle.join();
         }
         Ok(())
-    }
-
-    fn close_inner(&self, disable_devices: bool) -> Result<()> {
-        self.stop_polling_thread()?;
-        if disable_devices {
-            let _ = self.disable_all();
-        }
-        self.bus.shutdown()
     }
 }
 
@@ -345,6 +359,7 @@ mod tests {
         accepts_id: u32,
         enable_count: AtomicUsize,
         disable_count: AtomicUsize,
+        fail_disable: bool,
         processed_count: AtomicUsize,
     }
 
@@ -355,6 +370,7 @@ mod tests {
                 accepts_id,
                 enable_count: AtomicUsize::new(0),
                 disable_count: AtomicUsize::new(0),
+                fail_disable: false,
                 processed_count: AtomicUsize::new(0),
             }
         }
@@ -384,6 +400,9 @@ mod tests {
 
         fn disable(&self) -> Result<()> {
             self.disable_count.fetch_add(1, Ordering::SeqCst);
+            if self.fail_disable {
+                return Err(MotorError::Timeout("missing ACK".into()));
+            }
             Ok(())
         }
 
@@ -454,6 +473,27 @@ mod tests {
         assert_eq!(d1.disable_count.load(Ordering::SeqCst), 1);
         assert_eq!(d2.disable_count.load(Ordering::SeqCst), 1);
         ctrl.close_bus().expect("close");
+    }
+
+    #[test]
+    fn shutdown_disables_remaining_devices_and_reports_failures() {
+        let bus = Arc::new(MockBus::new());
+        let ctrl = CoreController::new(bus.clone());
+        for id in [1, 2] {
+            ctrl.add_device(Arc::new(FakeDevice {
+                fail_disable: true,
+                ..FakeDevice::new(id, id.into())
+            }))
+            .unwrap();
+        }
+        let last = Arc::new(FakeDevice::new(3, 0x13));
+        ctrl.add_device(last.clone()).unwrap();
+
+        let err = ctrl.shutdown().unwrap_err().to_string();
+        assert!(err.contains("motor 1: missing ACK"));
+        assert!(err.contains("motor 2: missing ACK"));
+        assert_eq!(last.disable_count.load(Ordering::SeqCst), 1);
+        assert_eq!(bus.shutdown_count.load(Ordering::SeqCst), 1);
     }
 
     #[test]
